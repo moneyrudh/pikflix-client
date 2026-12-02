@@ -6,7 +6,7 @@ import { ChatSummary } from '@/types/chat';
 interface ChatSidebarProps {
   chats: ChatSummary[];
   activeId: string | null;
-  isGuest: boolean;
+  footer: React.ReactNode; // the account area at the bottom
   isOpen: boolean; // phones: shown as a drawer
   onClose: () => void;
   onNewChat: () => void;
@@ -23,7 +23,7 @@ function groupLabel(lastActive: string, now: number): string {
   return 'Older';
 }
 
-const ChatSidebar: React.FC<ChatSidebarProps> = ({ chats, activeId, isGuest, isOpen, onClose, onNewChat, onDelete }) => {
+const ChatSidebar: React.FC<ChatSidebarProps> = ({ chats, activeId, footer, isOpen, onClose, onNewChat, onDelete }) => {
   const now = Date.now();
   const groups: { label: string; chats: ChatSummary[] }[] = [];
   for (const chat of chats) {
@@ -89,11 +89,7 @@ const ChatSidebar: React.FC<ChatSidebarProps> = ({ chats, activeId, isGuest, isO
             ))}
           </div>
 
-          {isGuest && (
-            <p className="px-2.5 text-xs leading-relaxed text-theme-text-muted">
-              You&apos;re chatting as a guest. Chats are kept for 30 days after you last use them.
-            </p>
-          )}
+          {footer}
         </div>
       </nav>
     </>

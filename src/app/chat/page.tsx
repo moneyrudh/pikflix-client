@@ -11,7 +11,10 @@ import ChatComposer from '@/components/chat/ChatComposer';
 import { ReplyBlocks, StatusLines } from '@/components/chat/ChatBlocks';
 import { Content } from '@/types/content';
 import { BlockSlot, ChatEvent, ChatSummary, ChatTurn, StoredChat } from '@/types/chat';
-import { accessToken, currentAccessToken, isGuest as checkGuest } from '@/lib/supabase';
+import { TOAST_KEY, accessToken, currentAccessToken, deleteAccount, signOut, useAccount } from '@/lib/supabase';
+import AuthDialog, { AuthTab } from '@/components/account/AuthDialog';
+import AccountFooter from '@/components/account/AccountFooter';
+import DeleteAccountDialog from '@/components/account/DeleteAccountDialog';
 
 const STARTERS = [
 	'The book behind a movie, and who wrote it',
@@ -45,7 +48,11 @@ function Chat() {
 	const [turns, setTurns] = useState<ChatTurn[]>([]);
 	const [busy, setBusy] = useState(false);
 	const [loadError, setLoadError] = useState<string | null>(null);
-	const [guest, setGuest] = useState(true);
+	const account = useAccount();
+	const guest = !account || account.isGuest;
+	const [authTab, setAuthTab] = useState<AuthTab | null>(null);
+	const [confirmingDelete, setConfirmingDelete] = useState(false);
+	const [toast, setToast] = useState<string | null>(null);
 	const [sidebarOpen, setSidebarOpen] = useState(false);
 	const [selectedItem, setSelectedItem] = useState<Content | null>(null);
 
@@ -62,10 +69,31 @@ function Chat() {
 	const refreshChats = useCallback(async () => {
 		const response = await authorizedFetch('/api/chats').catch(() => null);
 		if (response?.ok) setChats(await response.json());
-		setGuest(await checkGuest());
+		else if (response === null) setChats([]); // signed out: nothing to list
 	}, []);
 
-	useEffect(() => { refreshChats(); }, [refreshChats]);
+	// Signing in, out, or into another account changes whose chats these are
+	const accountKey = account ? `${account.isGuest}:${account.email ?? ''}` : 'none';
+	useEffect(() => { refreshChats(); }, [accountKey, refreshChats]);
+
+	// A message left by the sign-in callback page, or by an action here
+	useEffect(() => {
+		try {
+			const message = sessionStorage.getItem(TOAST_KEY);
+			if (message) {
+				sessionStorage.removeItem(TOAST_KEY);
+				setToast(message);
+			}
+		} catch {
+			// storage unavailable
+		}
+	}, []);
+	useEffect(() => {
+		if (!toast) return;
+		const timer = setTimeout(() => setToast(null), 5000);
+		return () => clearTimeout(timer);
+	}, [toast]);
+
 
 	// Open the chat in the URL (unless it's the one this tab just created and is streaming into)
 	useEffect(() => {
@@ -266,6 +294,18 @@ function Chat() {
 		return () => window.removeEventListener('keydown', onKeyDown);
 	}, [closeItem]);
 
+	const onSignedIn = (moved: number) => {
+		setAuthTab(null);
+		setToast(moved > 0 ? `Signed in. ${moved} ${moved === 1 ? 'chat' : 'chats'} from this browser were added to your account.` : 'Signed in.');
+		refreshChats();
+	};
+
+	const leaveAccount = (message: string) => {
+		newChat();
+		setChats([]);
+		setToast(message);
+	};
+
 	const isEmpty = turns.length === 0 && !chatId && !loadError;
 
 	// The first message moves the input from the middle of the empty page to the bottom: slide it there
@@ -313,7 +353,14 @@ function Chat() {
 			<ChatSidebar
 				chats={chats}
 				activeId={chatId}
-				isGuest={guest}
+				footer={(
+					<AccountFooter
+						account={account}
+						onOpenAuth={tab => { setSidebarOpen(false); setAuthTab(tab); }}
+						onSignOut={async () => { await signOut(); leaveAccount('Signed out.'); }}
+						onDelete={() => setConfirmingDelete(true)}
+					/>
+				)}
 				isOpen={sidebarOpen}
 				onClose={() => setSidebarOpen(false)}
 				onNewChat={newChat}
@@ -411,6 +458,23 @@ function Chat() {
 			</div>
 
 			<ContentDetailsPanel item={selectedItem} isOpen={selectedItem !== null} onClose={closeItem} />
+
+			{authTab && (
+				<AuthDialog initialTab={authTab} guestChatCount={guest ? chats.length : 0} onClose={() => setAuthTab(null)} onSignedIn={onSignedIn} />
+			)}
+			{confirmingDelete && (
+				<DeleteAccountDialog
+					chatCount={chats.length}
+					onCancel={() => setConfirmingDelete(false)}
+					onConfirm={async () => { await deleteAccount(); setConfirmingDelete(false); leaveAccount('Your account was deleted.'); }}
+				/>
+			)}
+			{toast && (
+				<div role="status" className="fixed bottom-24 left-1/2 z-[60] flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-3 rounded-xl border border-theme-primary/30 bg-theme-surface px-4 py-3 text-sm text-theme-text shadow-[0_12px_30px_var(--shadow-color)] animate-message-in">
+					<svg className="h-4 w-4 shrink-0 text-theme-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>
+					{toast}
+				</div>
+			)}
 			{selectedItem && <div className="md:hidden fixed inset-0 bg-black/50 backdrop-blur-panel z-40" onClick={closeItem} aria-hidden="true" />}
 		</div>
 	);
