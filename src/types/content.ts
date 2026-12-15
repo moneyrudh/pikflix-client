@@ -234,11 +234,32 @@ export interface Paper {
 
 export type Content = Movie | Show | Book | Paper;
 
+// The user's library: saved, seen, and how they rated what they've seen
+export const Rating = {
+	NOT_FOR_ME: -1,
+	LIKED: 1,
+	LOVED: 2,
+} as const;
+export type Rating = (typeof Rating)[keyof typeof Rating];
+
+export interface LibraryState {
+	saved: boolean;
+	seen: boolean;
+	rating: Rating | null;
+}
+
+export const EMPTY_LIBRARY_STATE: LibraryState = { saved: false, seen: false, rating: null };
+
+// "Read" for books and papers, "seen" for movies and shows
+export function seenWord(item: Content): 'Seen' | 'Read' {
+	return isWatchItem(item) ? 'Seen' : 'Read';
+}
+
 // Recommendation stream (NDJSON from /api/recommendations), one event per line.
 // The backend also sends a legacy `content` event per result; it duplicates `item` and is ignored.
 export type StreamEvent =
 	| { type: 'init'; query: string; media_types: MediaType[] }
-	| { type: 'item'; media_type: MediaType; reason: string | null; data: Omit<Movie, 'content_type'> | Omit<Show, 'content_type'> | Omit<Book, 'content_type'> | Omit<Paper, 'content_type'> }
+	| { type: 'item'; media_type: MediaType; reason: string | null; data: Omit<Movie, 'content_type'> | Omit<Show, 'content_type'> | Omit<Book, 'content_type'> | Omit<Paper, 'content_type'>; library?: LibraryState | null }
 	| { type: 'content' }
 	| { type: 'done'; count: number; dropped: number }
 	| { type: 'error'; message: string };

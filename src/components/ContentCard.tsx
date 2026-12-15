@@ -3,7 +3,7 @@ import React from 'react';
 import Image from 'next/image';
 import ContentPlaceholder from './ContentPlaceholder';
 import TypographicCover from './TypographicCover';
-import { ContentType } from '@/types/content';
+import { ContentType, LibraryState, Rating } from '@/types/content';
 
 interface ContentCardProps {
   title: string;
@@ -19,6 +19,33 @@ interface ContentCardProps {
   reason?: string;
   isSelected?: boolean;
   onClick: () => void;
+  // The user's library: a "✓ Seen · Loved" badge, and Save / Seen buttons that appear on hover
+  library?: LibraryState;
+  seenWord?: 'Seen' | 'Read';
+  onToggleSaved?: () => void;
+  onToggleSeen?: () => void;
+}
+
+const RATING_WORDS: Record<Rating, string> = { [Rating.LOVED]: 'Loved', [Rating.LIKED]: 'Liked', [Rating.NOT_FOR_ME]: 'Not for me' };
+
+function ActionButton({ label, active, onPress, alwaysOnTouch = false, children }: {
+  label: string; active: boolean; onPress: () => void; alwaysOnTouch?: boolean; children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-pressed={active}
+      title={label}
+      onClick={e => { e.stopPropagation(); onPress(); }}
+      onKeyDown={e => e.stopPropagation()}
+      className={`flex h-[34px] w-[34px] items-center justify-center rounded-[10px] backdrop-blur-md transition-all duration-200 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 ${
+        alwaysOnTouch ? '[@media(hover:none)]:opacity-100' : ''
+      } ${active ? 'bg-theme-primary text-theme-background' : 'bg-black/55 text-white hover:bg-black/70'}`}
+    >
+      {children}
+    </button>
+  );
 }
 
 const ContentCard: React.FC<ContentCardProps> = ({
@@ -34,7 +61,11 @@ const ContentCard: React.FC<ContentCardProps> = ({
   hasTrailer = false,
   reason,
   isSelected = false,
-  onClick
+  onClick,
+  library,
+  seenWord = 'Seen',
+  onToggleSaved,
+  onToggleSeen,
 }) => {
   // Format rating to one decimal place if available
   const rating = voteAverage ? voteAverage.toFixed(1) : null;
@@ -66,6 +97,26 @@ const ContentCard: React.FC<ContentCardProps> = ({
       }}
     >
       <div className="relative aspect-[2/3] w-full">
+        {/* Library: Save / Seen buttons on hover (the bookmark stays visible on touch screens) */}
+        {(onToggleSaved || onToggleSeen) && (
+          <div className="absolute top-3 right-3 z-20 flex gap-1.5">
+            {onToggleSaved && (
+              <ActionButton label={library?.saved ? 'Remove from saved' : 'Save'} active={!!library?.saved} onPress={onToggleSaved} alwaysOnTouch>
+                <svg className="h-4 w-4" viewBox="0 0 24 24" fill={library?.saved ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={2} strokeLinejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z" /></svg>
+              </ActionButton>
+            )}
+            {onToggleSeen && (
+              <ActionButton label={library?.seen ? `Mark as not ${seenWord.toLowerCase()}` : `Mark as ${seenWord.toLowerCase()}`} active={!!library?.seen} onPress={onToggleSeen}>
+                {library?.seen ? (
+                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>
+                ) : (
+                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>
+                )}
+              </ActionButton>
+            )}
+          </div>
+        )}
+
         {/* Trailer available - plays from the details panel */}
         {hasTrailer && (
           <span className="absolute top-3 left-3 z-10 flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/50 backdrop-blur-sm text-white text-[10px] font-medium tracking-wider uppercase">
@@ -83,7 +134,7 @@ const ContentCard: React.FC<ContentCardProps> = ({
                 src={imageUrl}
                 alt={title}
                 fill
-                className="object-cover"
+                className={`object-cover transition-[filter] duration-300 ${library?.seen ? 'saturate-[0.7] brightness-[0.8]' : ''}`}
                 sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
               />
             ) : (
@@ -104,6 +155,14 @@ const ContentCard: React.FC<ContentCardProps> = ({
               <div className="flex justify-between items-center">
                 <span className="text-gray-200 text-xs font-medium tracking-wider drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
                   {year}{byline ? <> · {byline}</> : contentType && <> · {contentType === ContentType.SHOW ? 'Show' : 'Movie'}</>}
+                  {/* Already seen: "· ✓ Loved", or "· ✓ Seen" when unrated */}
+                  {library?.seen && (
+                    <span className="whitespace-nowrap">
+                      {' · '}
+                      <svg className="mb-px mr-0.5 inline h-3 w-3 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>
+                      {library.rating !== null ? RATING_WORDS[library.rating] : seenWord}
+                    </span>
+                  )}
                 </span>
                 
                 {rating && (

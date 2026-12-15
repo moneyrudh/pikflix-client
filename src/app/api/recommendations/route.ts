@@ -9,7 +9,7 @@ export const runtime = 'edge';
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { query, history, media_types = [MediaType.MOVIE], web_search = false } = body;
+    const { query, history, media_types = [MediaType.MOVIE], web_search = false, include_seen = false } = body;
 
     if (!query) {
       return new Response(
@@ -18,14 +18,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const requestBody: Record<string, unknown> = { query, media_types, web_search };
+    const requestBody: Record<string, unknown> = { query, media_types, web_search, include_seen };
     if (history && history.length > 0) {
       requestBody.history = history;
     }
 
     const response = await fetch(`${BACKEND_URL}/api/recommendations/`, {
       method: 'POST',
-      headers: backendHeaders(req, { 'Content-Type': 'application/json' }),
+      // The sign-in token, when there is one, lets the backend label results and skip seen items
+      headers: backendHeaders(req, {
+        'Content-Type': 'application/json',
+        ...(req.headers.get('authorization') ? { Authorization: req.headers.get('authorization') as string } : {}),
+      }),
       body: JSON.stringify(requestBody),
       signal: req.signal, // stop the backend work when the user navigates away
     });

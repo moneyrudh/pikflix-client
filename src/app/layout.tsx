@@ -1,5 +1,7 @@
 import { THEME_INIT_SCRIPT, ThemeProvider } from '@/lib/ThemeContext';
 import './globals.css';
+import { LibraryProvider } from '@/lib/LibraryContext';
+import LibraryToast from '@/components/LibraryToast';
 import type { Metadata } from 'next';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -32,7 +34,10 @@ export default function RootLayout({
             </head>
             <ThemeProvider>
                 <body>
-                    {children}
+                    <LibraryProvider>
+                        {children}
+                        <LibraryToast />
+                    </LibraryProvider>
                 </body>
             </ThemeProvider>
         </html>
