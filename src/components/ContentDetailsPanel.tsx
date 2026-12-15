@@ -8,6 +8,7 @@ import {
 import ProvidersSection, { ProvidersSkeletonSection } from './ProvidersSection';
 import BookDetails from './BookDetails';
 import PaperDetails from './PaperDetails';
+import LibraryActions from './LibraryActions';
 import TypographicCover from './TypographicCover';
 
 interface ContentDetailsPanelProps {
@@ -305,6 +306,8 @@ const ContentDetailsPanel: React.FC<ContentDetailsPanelProps> = ({ item, isOpen,
               </p>
             )}
           </div>
+
+          <LibraryActions item={item} />
 
           {item.content_type === ContentType.BOOK ? (
             <BookDetails book={item} />

@@ -1,6 +1,7 @@
 // components/SearchResults.tsx
 import React, { useRef } from 'react';
-import { Content, ContentType, getAuthorShort, getContentImageUrl, isWatchItem, getContentKey, getContentTitle, getContentYear } from '@/types/content';
+import { Content, ContentType, getAuthorShort, getContentImageUrl, isWatchItem, getContentKey, getContentTitle, getContentYear, seenWord } from '@/types/content';
+import { useLibrary } from '@/lib/LibraryContext';
 import ContentCard from './ContentCard';
 import ContentCardSkeleton from './ContentCardSkeleton';
 
@@ -10,16 +11,18 @@ interface SearchResultsProps {
     selectedItemKey?: string | null;
     onItemClick: (itemKey: string) => void;
     showContentType?: boolean;
+    gridClassName?: string; // column layout; defaults to the search page's 1/2/3 columns
 }
 
 // Minimum gap between card entrances. Picks resolve concurrently, so several often arrive in
 // the same frame; spacing them out makes them flow in instead of popping in together.
 const CARD_STAGGER_MS = 90;
 
-const SearchResults: React.FC<SearchResultsProps> = ({ items, isLoading, selectedItemKey, onItemClick, showContentType = false }) => {
+const SearchResults: React.FC<SearchResultsProps> = ({ items, isLoading, selectedItemKey, onItemClick, showContentType = false, gridClassName = 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6' }) => {
     // Each card's entrance delay is fixed the first time it renders, by booking the next free
     // slot on a timeline. Stored per item key so re-renders never change (or replay) it.
     const entranceRef = useRef<{ delays: Map<string, number>; lastSlot: number }>({ delays: new Map(), lastSlot: 0 });
+    const library = useLibrary();
 
     const getEntranceDelay = (key: string): number => {
         const entrance = entranceRef.current;
@@ -39,7 +42,7 @@ const SearchResults: React.FC<SearchResultsProps> = ({ items, isLoading, selecte
 
     if (isLoading && loadedCount === 0) {
         return (
-            <div className="w-full grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6 pt-8 animate-fade-in mb-10">
+            <div className={`w-full grid ${gridClassName} pt-8 animate-fade-in mb-10`}>
                 {Array.from({ length: 9 }).map((_, index) => (
                     <ContentCardSkeleton key={`skeleton-${index}`} />
                 ))}
@@ -52,7 +55,7 @@ const SearchResults: React.FC<SearchResultsProps> = ({ items, isLoading, selecte
     }
 
     return (
-        <div className="w-full grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6 pt-8 animate-fade-in mb-10">
+        <div className={`w-full grid ${gridClassName} pt-8 animate-fade-in mb-10`}>
             {items.map((item) => {
                 const itemKey = getContentKey(item);
                 return (
@@ -75,6 +78,10 @@ const SearchResults: React.FC<SearchResultsProps> = ({ items, isLoading, selecte
                         contentType={showContentType ? item.content_type : undefined}
                         isSelected={itemKey === selectedItemKey}
                         onClick={() => onItemClick(itemKey)}
+                        library={library.stateOf(item)}
+                        seenWord={seenWord(item)}
+                        onToggleSaved={() => library.toggleSaved(item)}
+                        onToggleSeen={() => library.toggleSeen(item)}
                     />
                 </div>
                 );
