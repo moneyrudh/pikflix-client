@@ -2,6 +2,7 @@
 // The bottom of the chat sidebar: an invitation to sign up for guests (and visitors), or the signed-in
 // account with a small menu.
 import React, { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { Account } from '@/lib/supabase';
 import { AuthTab } from './AuthDialog';
 
@@ -12,7 +13,7 @@ interface AccountFooterProps {
   onDelete: () => void;
 }
 
-function Avatar({ account }: { account: Account }) {
+export function Avatar({ account }: { account: Account }) {
   if (account.avatarUrl) {
     // eslint-disable-next-line @next/next/no-img-element -- Google profile pictures aren't an allowed next/image host
     return <img src={account.avatarUrl} alt="" referrerPolicy="no-referrer" className="h-[30px] w-[30px] shrink-0 rounded-full object-cover" />;
@@ -69,6 +70,9 @@ const AccountFooter: React.FC<AccountFooterProps> = ({ account, onOpenAuth, onSi
           <span className="px-2.5 pb-1.5 pt-2 text-xs text-theme-text-muted">
             Signed in {account.provider === 'google' ? 'with Google' : 'with email'}
           </span>
+          <Link href="/library" role="menuitem" onClick={() => setMenuOpen(false)} className="flex h-[38px] items-center rounded-lg px-2.5 text-sm font-medium text-theme-text hover:bg-theme-text/5">
+            Library
+          </Link>
           <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onSignOut(); }} className="h-[38px] rounded-lg px-2.5 text-left text-sm font-medium text-theme-text hover:bg-theme-text/5">
             Sign out
           </button>

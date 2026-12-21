@@ -1,6 +1,7 @@
 // components/PageLayout.tsx
 import React from 'react';
 import ModeLink from './ModeLink';
+import AccountButton from './account/AccountButton';
 import ThemeSelector from './ThemeSelector';
 
 interface PageLayoutProps {
@@ -22,7 +23,10 @@ const PageLayout: React.FC<PageLayoutProps> = ({ children, isDetailsPanelOpen })
             </span>
           </a>
           
-          <ThemeSelector leading={<ModeLink />} />
+          <div className="flex items-center gap-2">
+            <ThemeSelector leading={<ModeLink />} />
+            <AccountButton />
+          </div>
         </div>
       </header>
       
